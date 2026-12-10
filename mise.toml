@@ -1,0 +1,18 @@
+# Shortcuts: `mise run <task> [arguments]`.
+# Blender is not managed here: install it with the system package manager (Blender 4.3 or later).
+
+[tasks.setup]
+description = "Install the Python dependencies (NumPy, a static ffmpeg binary)"
+run = "uv sync"
+
+[tasks.render]
+description = "Render one scene, one render at a time: mise run render scripts/concept_c_monogram.py"
+run = "scripts/render.sh"
+
+[tasks.mix]
+description = "Build the soundtrack of one concept: mise run mix C"
+run = "uv run scripts/mix.py"
+
+[tasks.assemble]
+description = "Encode frames and soundtrack: mise run assemble C 4 introduction_c.mp4"
+run = "scripts/assemble.sh"

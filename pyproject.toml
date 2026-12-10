@@ -1,0 +1,12 @@
+[project]
+name = "infrastructure-jellyfin-introduction"
+version = "0.0.0"
+description = "Build scripts for the anneraud.fr Jellyfin introduction video"
+requires-python = ">=3.12"
+dependencies = [
+    "imageio-ffmpeg>=0.6",
+    "numpy>=2.2",
+]
+
+[tool.uv]
+package = false

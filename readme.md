@@ -1,0 +1,41 @@
+# Jellyfin introduction
+
+Introduction video for the anneraud.fr Jellyfin server. The Bloom plugin plays this video before each film that the server shares with other servers.
+
+## Contents
+
+| Path | Contents |
+| --- | --- |
+| `brief/` | Creative brief and stills of the first three concepts |
+| `scripts/lib.py` | Shared Blender helpers: colours, easing, materials, monogram import, text |
+| `scripts/concept_*.py` | One Blender scene for each concept |
+| `scripts/mix.py` | Soundtrack mixer: sound effects plus locally synthesised layers |
+| `scripts/assemble.sh` | Encodes frames and soundtrack to an MP4 file |
+| `fonts/` | Newsreader and JetBrains Mono (SIL Open Font License). The `-Static` files are fixed instances of the variable fonts |
+| `sound_effects/` | Generated sound effect layers used by `mix.py` |
+
+## Requirements
+
+- Blender 4.3 or later, from the system package manager.
+- [uv](https://docs.astral.sh/uv/) for the Python dependencies (NumPy and a static ffmpeg binary).
+- [mise](https://mise.jdx.dev/) for the task shortcuts. It is optional: each task is one command in `mise.toml`.
+
+## Build
+
+Run `mise run setup` once. The example builds concept C. Replace the letter and the script for the other concepts.
+
+```sh
+mise run render scripts/concept_c_monogram.py   # frames to build/renders/C/
+mise run mix C                                  # soundtrack to build/renders/C.wav
+mise run assemble C 4 introduction_c.mp4        # 4 second MP4 in build/
+```
+
+`scripts/render.sh` holds a lock file, so only one Blender render runs at a time. A second render waits for the first.
+
+Set `STILLS` to a comma-separated list of frame numbers (for example `STILLS=30,90`) to render only these frames as still images.
+
+Set `FFMPEG` to use another ffmpeg binary.
+
+## Bloom limits
+
+Bloom accepts MP4, M4V, MOV, WebM and MKV files up to 100 MB. Upload the video in Dashboard, Bloom, Libraries.

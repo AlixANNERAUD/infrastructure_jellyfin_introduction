@@ -1,0 +1,4 @@
+# Generated frames, audio mixes and videos. Run the scripts to make them again.
+build/
+__pycache__/
+.venv/
