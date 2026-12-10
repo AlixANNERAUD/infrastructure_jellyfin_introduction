@@ -12,7 +12,8 @@ Introduction video for the anneraud.fr Jellyfin server. The Bloom plugin plays t
 | `scripts/mix.py` | Soundtrack mixer: sound effects plus locally synthesised layers |
 | `scripts/assemble.sh` | Encodes frames and soundtrack to an MP4 file |
 | `fonts/` | Newsreader and JetBrains Mono (SIL Open Font License). The `-Static` files are fixed instances of the variable fonts |
-| `sound_effects/` | Generated sound effect layers used by `mix.py` |
+| `sound_effects/` | Generated music and sound effect layers used by `mix.py`. The `g_` files belong to concept G |
+| `scripts/add_soundtrack.sh` | Replaces the audio of a rendered video with the soundtrack of `mix.py` |
 
 ## Requirements
 
@@ -35,6 +36,13 @@ mise run assemble C 4 introduction_c.mp4        # 4 second MP4 in build/
 Set `STILLS` to a comma-separated list of frame numbers (for example `STILLS=30,90`) to render only these frames as still images.
 
 Set `FFMPEG` to use another ffmpeg binary.
+
+When the frames were rendered on another machine, add the soundtrack to the rendered video instead of `assemble`:
+
+```sh
+mise run mix G
+scripts/add_soundtrack.sh G_preview.mp4 G introduction_g.mp4
+```
 
 ## Bloom limits
 

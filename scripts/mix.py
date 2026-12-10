@@ -51,6 +51,34 @@ def sub(t_len=2.5, freq=48, gain=0.5):
     s = np.sin(2 * np.pi * freq * t) * np.exp(-t * 2.2) * np.minimum(1, t / 0.02) * gain
     return np.stack([s, s], axis=1)
 
+def onset(clip, t0=0.0, t1=None, window=0.01):
+    """Time in seconds of the strongest rise of loudness between t0 and t1: the attack of a hit."""
+    mono = np.abs(clip).mean(axis=1)
+    w = max(1, int(window * SR))
+    env = np.convolve(mono, np.ones(w) / w, mode="same")
+    rise = np.diff(env, prepend=env[0])
+    i0 = int(t0 * SR); i1 = len(rise) if t1 is None else min(len(rise), int(t1 * SR))
+    return (i0 + int(np.argmax(rise[i0:i1]))) / SR
+
+def peak(clip, window=0.05):
+    """Time in seconds of the loudest moment: the climax of a crescendo."""
+    mono = np.abs(clip).mean(axis=1)
+    w = max(1, int(window * SR))
+    return int(np.argmax(np.convolve(mono, np.ones(w) / w, mode="same"))) / SR
+
+def place_hit(buf, clip, t, gain=1.0, search=(0.0, None), fade_out=None):
+    """Places a clip so that its strongest attack lands at time t."""
+    place(buf, clip, t - onset(clip, *search), gain, fade_out)
+
+def duck(buf, t0, t1, depth, ramp=0.08):
+    """Lowers the level between t0 and t1, with short ramps."""
+    n = len(buf); env = np.ones(n, np.float32)
+    a, b, r = int(t0 * SR), int(t1 * SR), int(ramp * SR)
+    env[a:b] = depth
+    env[max(0, a - r):a] = np.linspace(1, depth, a - max(0, a - r))
+    env[b:min(n, b + r)] = np.linspace(depth, 1, min(n, b + r) - b)
+    buf *= env[:, None]
+
 def write(buf, path):
     peak = np.abs(buf).max(); buf = buf / peak * 0.89
     pcm = (np.clip(buf, -1, 1) * 32767).astype(np.int16)
@@ -73,6 +101,21 @@ def concept(name):
         place(buf, hit, 3.92, 0.85); place(buf, sub(3.0, 44), 4.05, 0.55)       # title appears
         place(buf, bell(554.37, 4, 1.1, 0.25, -0.3), 4.1); place(buf, bell(830.61, 4, 1.2, 0.16, 0.3), 4.2)
         for t, c in ticks(4.1, 5.2, 18, 3, 0.07): place(buf, c, t)            # sparkle
+    elif name == "G":
+        # Impact at frame 156 (5.17 s). See brief/cues_g.md.
+        impact = 155 / 30
+        buf = np.zeros((int(8.5 * SR), 2), np.float32)
+        music = np.zeros_like(buf)
+        # The music take is a crescendo: its climax, not an attack, lands on the impact.
+        g_music = load("g_music.mp3")
+        place(music, g_music, impact - peak(g_music), 1.0)
+        duck(music, 4.70, impact - 0.03, 0.25)                                   # held breath before the fall
+        buf += music
+        place(buf, load("g_fire.mp3"), 0.08, 0.35, fade_out=1.2)                 # the hearth catches fire
+        place(buf, load("g_fall.mp3"), impact - 0.75, 0.6, fade_out=0.1)        # the turned A falls
+        place_hit(buf, load("g_stone.mp3"), impact, 0.85)                        # stone impact and debris
+        place(buf, sub(3.2, 38, 0.7), impact)                                    # sub-bass boom
+        place(buf, load("g_fire.mp3"), 6.4, 0.12, fade_out=1.5)                 # fire far away on the end card
     else:
         buf = np.zeros((int(4.0 * SR), 2), np.float32)
         place(buf, wh2, 0.05, 0.45); place(buf, wh2, 0.32, 0.3)                # outlines draw
