@@ -170,8 +170,9 @@ def stone_material(name, dark, light, rough=0.72, bump=0.7, scale=1.0):
 
 stone, _ = stone_material("Stone", (0.095, 0.088, 0.084), (0.36, 0.34, 0.325))
 stone_in, _ = stone_material("StoneInner", (0.07, 0.055, 0.045), (0.27, 0.22, 0.18), bump=0.9, scale=1.5)
-keystone_mat, key_bsdf = stone_material("Keystone", (0.018, 0.024, 0.070), (0.12, 0.155, 0.36), rough=0.5, bump=1.0, scale=1.0)
-key_bsdf.inputs['Specular IOR Level'].default_value = 0.6
+# The turned A is the same stone as the first A, a little cooler and darker. Its blue tone comes from
+# the cold lights that only it receives (see "lights"), so both letters read as stone.
+keystone_mat, key_bsdf = stone_material("Keystone", (0.080, 0.082, 0.090), (0.30, 0.305, 0.32), rough=0.7, bump=0.8)
 key_bsdf.inputs['Emission Color'].default_value = srgb(INDIGO)
 
 def seam_material():
@@ -208,10 +209,28 @@ def courses(z0, z1, h):
     return out
 
 # Course limits follow the serifs, the crossbar and the two counter apexes of the drawing.
+# Both letters use the same courses, so the horizontal joints line up after the lock.
 limits = [0.0, 2.75]
 for a, b, h in ((2.75, 6.87, 2.0), (6.87, 14.89, 2.0), (14.89, 18.23, 3.4), (18.23, 26.25, 2.0), (26.25, 30.37, 2.0),
                 (30.37, 31.73, 1.4), (31.73, 33.12, 1.4)):
     limits += courses(a, b, h)[1:]
+
+# Where the turned A covers the right leg of the first A, its left edge (the diagonal, then the underside
+# of the top serif) cuts the courses at a slant. The turned A replaces this edge with steps: in each course,
+# its first block ends at a vertical joint where the slanted edge crosses the middle of the course.
+# The boundary between the two letters then follows the joints, as in a bonded wall.
+EDGE = TURNED[0][:3]                  # (6.57, 0) -> (-6.37, 30.29) -> (-10.12, 31.73)
+def edge_x(z):
+    for (xa, za), (xb, zb) in zip(EDGE, EDGE[1:]):
+        if za <= z <= zb: return xa + (xb - xa) * (z - za) / (zb - za)
+    raise ValueError(z)
+TOOTH = {ci: edge_x((limits[ci] + limits[ci + 1]) / 2) for ci in range(len(limits) - 1) if limits[ci + 1] <= EDGE[-1][1] + 1e-6}
+stair = [EDGE[0]]
+for ci in sorted(TOOTH):
+    stair += [(TOOTH[ci], limits[ci]), (TOOTH[ci], limits[ci + 1])]
+stair.append(EDGE[-1])
+stair = [p for i, p in enumerate(stair) if i == 0 or math.dist(p, stair[i - 1]) > 1e-6]
+TURNED_BUILT = [stair + TURNED[0][3:], TURNED[1]]
 for ci in range(len(limits) - 1):
     z0, z1 = limits[ci], limits[ci + 1]
     x = -29.5 + rnd.uniform(0, 2.0)
@@ -222,6 +241,9 @@ for ci in range(len(limits) - 1):
     # no joint close to the outer edge of the left leg: it would leave a thin triangle there
     left_edge = -25.02 + (min(z1, 33.12) - 2.75) / (33.12 - 2.75) * 12.43
     cuts = [c for c in cuts if not -30.0 < c < left_edge + 2.4]
+    # no joint close to the step of the turned A: it would leave a thin piece of brick beside it
+    if ci in TOOTH:
+        cuts = [c for c in cuts if not TOOTH[ci] - 1.6 < c < TOOTH[ci] + 3.0]
     for k in range(len(cuts) - 1):
         for dk, (y0, y1) in enumerate(((0.0, 3.4), (3.4, 6.7), (6.7, 10.0))):
             front = y0 + (rnd.uniform(-0.4, 0.28) if dk == 0 else GAP)
@@ -356,19 +378,32 @@ ground()
 # ---------------------------------------------------------------- the turned A (keystone)
 
 key_root = bpy.data.objects.new("keystone_root", None); link(key_root)
-KY0, KY1 = -1.7, 5.0
+# The front of the turned A stays just in front of the first A, so the two faces do not mix.
+KY0, KY1 = -0.75, 5.0
+key_blocks = []
+# The blocks use their own random sequence. The main sequence advances as before, so the rest of the
+# scene (fire, sparks, dust) does not change.
+key_rnd = random.Random(11)
+for ci in range(len(limits) - 1):
+    x = -8.0 + rnd.uniform(0, 3.0); n = 1
+    while x < 27.0: x += rnd.uniform(4.6, 7.5); n += 1
+    for k in range(n): rnd.uniform(-0.4, 0.3)
 for ci in range(len(limits) - 1):
     z0, z1 = limits[ci], limits[ci + 1]
-    x = -8.0 + rnd.uniform(0, 3.0)
-    cuts = [-9.0]
+    # same brick lengths as the first A
+    x = -29.5 + key_rnd.uniform(0, 2.0)
+    cuts = [-31.0]
     while x < 27.0:
-        cuts.append(x); x += rnd.uniform(4.6, 7.5)
+        cuts.append(x); x += key_rnd.uniform(3.2, 5.8)
     cuts.append(31.0)
+    if ci in TOOTH:
+        cuts = [c for c in cuts if not TOOTH[ci] - 0.5 < c < TOOTH[ci] + 2.6]
     for k in range(len(cuts) - 1):
-        bm = clip_block(TURNED, cuts[k] + GAP, cuts[k + 1] - GAP, z0 + GAP, z1 - GAP)
-        me = extrude_to_mesh(bm, KY0 + rnd.uniform(-0.4, 0.3), KY1, f"key{ci}_{k}")
+        bm = clip_block(TURNED_BUILT, cuts[k] + GAP, cuts[k + 1] - GAP, z0 + GAP, z1 - GAP)
+        me = extrude_to_mesh(bm, KY0 + key_rnd.uniform(-0.15, 0.1), KY1, f"key{ci}_{k}")
         if me:
-            o = mesh_obj(me.name, me, keystone_mat, bevel=0.22); o.parent = key_root
+            o = mesh_obj(me.name, me, keystone_mat, bevel=0.2); o.parent = key_root
+            key_blocks.append(o)
 
 key_core_mat, key_core_em = emission_material("KeyCore", INDIGO, 0.3, use_object_alpha=False)
 key_core_mat.surface_render_method = 'DITHERED'
@@ -560,13 +595,32 @@ key_lamp = light("key_lamp", 'SPOT', (0.58, 0.66, 1.0), 0, (24.0, -22.0, -2.0), 
                  spot_blend=0.9, shadow_soft_size=2.0, use_shadow=False)
 aim(key_lamp, (-14.0, 22.0, 19.0))
 key_lamp.parent = key_root
+# Cold light for the turned A only: a moonlight that grazes the faces from the upper right and shows the
+# relief of the stone, and a rim light from behind on the top edges. Light linking keeps the first A grey.
+key_moon = light("key_moon", 'SUN', (0.30, 0.46, 1.0), 0.0, angle=math.radians(2))
+aim(key_moon, (-0.80, 0.28, -0.53))
+key_rim = light("key_rim", 'SUN', (0.50, 0.62, 1.0), 0.0, angle=math.radians(3))
+aim(key_rim, (-0.30, -0.62, -0.72))
+key_rim.data.use_shadow = False
+key_receivers = bpy.data.collections.new("TurnedA")
+for o in key_blocks: key_receivers.objects.link(o)
+for o in (key_lamp, key_moon, key_rim): o.light_linking.receiver_collection = key_receivers
+# The neutral key light after the impact lights everything except the turned A.
+key_excluded = bpy.data.collections.new("NotTurnedA")
+for o in key_blocks: key_excluded.objects.link(o)
+for entry in key_excluded.collection_objects: entry.light_linking.link_state = 'EXCLUDE'
+key.light_linking.receiver_collection = key_excluded
 # the lamps must not show as bright discs in the wet floor
 flash_l.data.specular_factor = 0.3
 fire_l.data.specular_factor = 0.4
 for o in (spill_l, mouth_l, glow_l, window_l):
     o.data.specular_factor = 0.15
+# The lights at the mouth of the passage are close to the camera when it leaves the passage.
+# In the haze they made a bright dome at the top of the frame.
+spill_l.data.volume_factor = 0.15
+mouth_l.data.volume_factor = 0.25
 
-# the lit window in the counter of the A: a small stone room with two candle flames
+# the lit window in the counter of the A: a small stone room lit by the hearth below (no visible flame)
 z = 17.2
 row = 0
 while z < 27.0:
@@ -575,9 +629,6 @@ while z < 27.0:
         box("niche", x + GAP, x + 2.6 - GAP, 7.2 + rnd.uniform(-0.15, 0.15), 8.4, z + GAP, z + 1.45 - GAP, stone_in)
         x += 2.6
     z += 1.45; row += 1
-for dx, w, h in ((-0.7, 0.42, 1.7), (0.6, 0.3, 1.15)):
-    c = card("candle", -1, 1, 0, 1, flame, (-11.9 + dx, 4.2 + dx * 0.2, 18.4))
-    c.scale = (w, 1, h)
 
 # ---------------------------------------------------------------- impact: streak, dust, debris
 
@@ -704,8 +755,29 @@ tracks = [spline_track(KEYS, c) for c in range(1, 7)]
 CARD_D = 20.0
 CARD_W = CARD_D * 36 / 50; CARD_H = CARD_W * 9 / 16
 title = text("Anneraud", "Newsreader-Static.ttf", CARD_H * 0.135, (0, 0, -CARD_D), TEXT, "Title")
-subtitle = text("CINÉMA SOUVERAIN", "JetBrainsMono-Static.ttf", CARD_H * 0.033, (0, 0, -CARD_D), SUBTLE, "Subtitle", spacing=1.75)
+subtitle = text("CINÉMA SOUVERAIN", "JetBrainsMono-Static.ttf", CARD_H * 0.041, (0, 0, -CARD_D), "#c6c7d0", "Subtitle", spacing=1.7)
 for o in (title, subtitle): o.parent = cam
+
+def veil():
+    """Soft dark ellipse behind the wordmark. It darkens the fire reflection on the wet floor."""
+    m, nt = nodes_of("Veil")
+    m.surface_render_method = 'BLENDED'
+    L = nt.links.new
+    out = n_(nt, 'ShaderNodeOutputMaterial')
+    tc = n_(nt, 'ShaderNodeTexCoord'); info = n_(nt, 'ShaderNodeObjectInfo')
+    d = n_(nt, 'ShaderNodeVectorMath', operation='LENGTH'); L(tc.outputs['Object'], d.inputs[0])
+    fall = math_(nt, 'POWER', math_(nt, 'MAXIMUM', math_(nt, 'SUBTRACT', 1.0, math_(nt, 'MULTIPLY', d.outputs['Value'], d.outputs['Value'])), 0.0), 1.6)
+    tr = n_(nt, 'ShaderNodeBsdfTransparent'); em = n_(nt, 'ShaderNodeEmission')
+    em.inputs['Color'].default_value = (0.0, 0.0, 0.0, 1); mix = n_(nt, 'ShaderNodeMixShader')
+    L(math_(nt, 'MULTIPLY', fall, info.outputs['Alpha']), mix.inputs['Fac'])
+    L(tr.outputs[0], mix.inputs[1]); L(em.outputs[0], mix.inputs[2]); L(mix.outputs[0], out.inputs['Surface'])
+    me = bpy.data.meshes.new("veil")
+    me.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)])
+    me.materials.append(m)
+    o = bpy.data.objects.new("veil", me); link(o); o.parent = cam
+    o.visible_shadow = False
+    return o
+title_veil = veil()
 
 # ---------------------------------------------------------------- compositor
 
@@ -820,11 +892,12 @@ def update(f):
     charge = smooth(lin(f, 110, 146))
     flare = math.exp(-((f - IMPACT - 1) / 5.0) ** 2)
     key_core_em.inputs['Strength'].default_value = 0.02 + 0.13 * charge + 2.4 * flare + 0.05 * smooth(lin(f, 158, 190))
-    key_bsdf.inputs['Emission Strength'].default_value = (0.004 + 0.006 * charge + 0.12 * flare
-                                                          + 0.075 * smooth(lin(f, 158, 185)))
+    key_bsdf.inputs['Emission Strength'].default_value = 0.05 * flare
 
     key_lamp.hide_render = f < 96
-    key_lamp.data.energy = 36000 - 26000 * smooth(lin(f, IMPACT, IMPACT + 40))
+    key_lamp.data.energy = 6000 - 3000 * smooth(lin(f, IMPACT, IMPACT + 40))
+    key_moon.data.energy = 0.0 if f < 96 else 4.0 + 2.5 * smooth(lin(f, IMPACT - 1, IMPACT + 3))
+    key_rim.data.energy = 0.0 if f < 96 else 2.5
 
     # light in the joints
     if after >= 0:
@@ -838,10 +911,11 @@ def update(f):
     pre = math.exp(-((f - IMPACT) / 1.2) ** 2)
     flash = math.exp(-max(after, 0) / 6.0) if after >= 0 else 0.0
     flash_l.data.energy = 34000 * flash + 900 * smooth(lin(f, 160, 180))
-    s_a = math.exp(-max(after, 0) / 14.0) if after >= 0 else pre * 0.3
-    visible = after >= -1 and after < 60
-    for o, size, col, a in ((streak, (95 + 30 * lin(f, IMPACT, IMPACT + 20), 1.1), (1.0, 1.3, 3.2), 0.9),
-                            (streak_core, (48, 0.24), (5.0, 5.6, 8.0), 1.0),
+    # the streak lasts about half a second: it must read as a hit, not as a held light
+    s_a = math.exp(-max(after, 0) / 4.0) if after >= 0 else pre * 0.3
+    visible = after >= -1 and after < 22
+    for o, size, col, a in ((streak, (95 + 30 * lin(f, IMPACT, IMPACT + 8), 0.55), (1.0, 1.3, 3.2), 0.9),
+                            (streak_core, (56, 0.12), (5.0, 5.6, 8.0), 1.0),
                             (burst, (7 + 9 * lin(f, IMPACT, IMPACT + 12), 7 + 9 * lin(f, IMPACT, IMPACT + 12)), (1.6, 1.9, 3.6), 0.5)):
         o.hide_render = not visible
         o.scale = (size[0], 1, size[1])
@@ -898,6 +972,11 @@ def update(f):
     subtitle.location = (0, cx - CARD_H * (0.878 - 0.5), -CARD_D)
     title.color = (1, 1, 1, ta); subtitle.color = (1, 1, 1, sa)
     title.hide_render = ta <= 0; subtitle.hide_render = sa <= 0
+    va = smooth(lin(f, 166, 190))
+    title_veil.location = (0, cx - CARD_H * (0.775 - 0.5), -CARD_D - 0.05)
+    title_veil.scale = (CARD_W * 0.31, CARD_H * 0.175, 1)
+    title_veil.color = (1, 1, 1, 0.75 * va)
+    title_veil.hide_render = va <= 0
 
 frames = [int(x) for x in os.environ.get("STILLS", "").split(",") if x]
 span = os.environ.get("SPAN", "")
