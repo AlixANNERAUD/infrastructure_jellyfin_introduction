@@ -13,6 +13,7 @@ The chosen introduction is concept G, "La Clé de voûte" (`scripts/concept_g_ke
 | `scripts/concept_*.py` | One Blender scene for each concept |
 | `scripts/mix.py` | Soundtrack mixer: sound effects plus locally synthesised layers |
 | `scripts/assemble.sh` | Encodes frames and soundtrack to an MP4 file |
+| `scripts/loudness_filter.sh` | Measures a soundtrack and gives the gain that brings it to -24 LUFS |
 | `fonts/` | Newsreader and JetBrains Mono (SIL Open Font License). The `-Static` files are fixed instances of the variable fonts |
 | `sound_effects/` | Generated music and sound effect layers used by `mix.py`. The `g_` files belong to concept G |
 | `scripts/add_soundtrack.sh` | Replaces the audio of a rendered video with the soundtrack of `mix.py` |
@@ -38,6 +39,8 @@ mise run assemble C 4 introduction_c.mp4        # 4 second MP4 in build/
 Set `STILLS` to a comma-separated list of frame numbers (for example `STILLS=30,90`) to render only these frames as still images.
 
 Set `FFMPEG` to use another ffmpeg binary.
+
+`assemble` and `add_soundtrack.sh` set the audio to -24 LUFS integrated with one fixed gain. Films play at about -24 to -27 LUFS, so the introduction is not louder than the film after it. The true peak stays at -1.5 dBFS or lower.
 
 When the frames were rendered on another machine, add the soundtrack to the rendered video instead of `assemble`:
 
