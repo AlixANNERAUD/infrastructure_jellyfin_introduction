@@ -2,6 +2,8 @@
 
 Introduction video for the anneraud.fr Jellyfin server. The Bloom plugin plays this video before each film that the server shares with other servers.
 
+The chosen introduction is concept G, "La Clé de voûte" (`scripts/concept_g_keystone.py`): 8.5 s, 1920x1080, 30 fps, with sound. Each release contains the final MP4 file. The other concepts stay in the repository for reference.
+
 ## Contents
 
 | Path | Contents |
