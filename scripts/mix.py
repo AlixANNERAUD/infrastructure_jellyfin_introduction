@@ -82,6 +82,7 @@ def duck(buf, t0, t1, depth, ramp=0.08):
 def write(buf, path):
     peak = np.abs(buf).max(); buf = buf / peak * 0.89
     pcm = (np.clip(buf, -1, 1) * 32767).astype(np.int16)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     with wave.open(path, "wb") as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
 
