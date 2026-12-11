@@ -242,14 +242,19 @@ for ci in range(len(limits) - 1):
     left_edge = -25.02 + (min(z1, 33.12) - 2.75) / (33.12 - 2.75) * 12.43
     cuts = [c for c in cuts if not -30.0 < c < left_edge + 2.4]
     # no joint close to the step of the turned A: it would leave a thin piece of brick beside it
+    removed = 0
     if ci in TOOTH:
+        before = len(cuts)
         cuts = [c for c in cuts if not TOOTH[ci] - 1.6 < c < TOOTH[ci] + 3.0]
+        removed = before - len(cuts)
     for k in range(len(cuts) - 1):
         for dk, (y0, y1) in enumerate(((0.0, 3.4), (3.4, 6.7), (6.7, 10.0))):
             front = y0 + (rnd.uniform(-0.4, 0.28) if dk == 0 else GAP)
             bm = clip_block(FIRST, cuts[k] + GAP, cuts[k + 1] - GAP, z0 + GAP, z1 - GAP)
             me = extrude_to_mesh(bm, front, y1 - GAP, f"block{ci}_{k}_{dk}")
             if me: blocks.append(mesh_obj(me.name, me, stone, bevel=0.2))
+    # each removed joint skips one random draw: take it here, so the rest of the scene keeps its layout
+    for _ in range(removed): rnd.uniform(-0.4, 0.28)
 
 core = [offset_loop(FIRST[0], 0.34), offset_loop(FIRST[1], 0.34, hole=True)]
 me = extrude_to_mesh(clip_block(core, -40.0, 40.0, 2.9, 40.0), 0.45, 9.5, "mortar")
@@ -407,7 +412,7 @@ for ci in range(len(limits) - 1):
 
 key_core_mat, key_core_em = emission_material("KeyCore", INDIGO, 0.3, use_object_alpha=False)
 key_core_mat.surface_render_method = 'DITHERED'
-key_core = [offset_loop(TURNED[0], 0.34), offset_loop(TURNED[1], 0.34, hole=True)]
+key_core = [offset_loop(TURNED_BUILT[0], 0.34), offset_loop(TURNED[1], 0.34, hole=True)]
 me = extrude_to_mesh(flat_bmesh(key_core), KY0 + 0.75, KY1 - 0.4, "key_mortar")
 o = mesh_obj("key_mortar", me, key_core_mat); o.parent = key_root
 
@@ -914,12 +919,14 @@ def update(f):
     # the streak lasts about half a second: it must read as a hit, not as a held light
     s_a = math.exp(-max(after, 0) / 4.0) if after >= 0 else pre * 0.3
     visible = after >= -1 and after < 22
+    # both fades reach zero at the last visible frame, so nothing switches off while it still shows
+    end_fade = 1 - smooth(lin(after, 14, 21))
     for o, size, col, a in ((streak, (95 + 30 * lin(f, IMPACT, IMPACT + 8), 0.55), (1.0, 1.3, 3.2), 0.9),
                             (streak_core, (56, 0.12), (5.0, 5.6, 8.0), 1.0),
                             (burst, (7 + 9 * lin(f, IMPACT, IMPACT + 12), 7 + 9 * lin(f, IMPACT, IMPACT + 12)), (1.6, 1.9, 3.6), 0.5)):
         o.hide_render = not visible
         o.scale = (size[0], 1, size[1])
-        fade = s_a if o is not burst else flash
+        fade = (s_a if o is not burst else flash) * end_fade
         o.color = (*col, a * fade)
     streaks_node.mix = -0.94 + 0.34 * s_a
 

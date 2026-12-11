@@ -40,7 +40,7 @@ Set `STILLS` to a comma-separated list of frame numbers (for example `STILLS=30,
 
 Set `FFMPEG` to use another ffmpeg binary.
 
-`assemble` and `add_soundtrack.sh` set the audio to -24 LUFS integrated with one fixed gain. Films play at about -24 to -27 LUFS, so the introduction is not louder than the film after it. The true peak stays at -1.5 dBFS or lower.
+`assemble` and `add_soundtrack.sh` set the audio to -24 LUFS integrated with one fixed gain. Films play at about -24 to -27 LUFS, so the introduction is not louder than the film after it. The true peak stays at -1.5 dBFS or lower. If the gain to -24 LUFS would put the true peak above this limit, the script lowers the gain, the output is quieter than -24 LUFS, and the script writes a warning.
 
 When the frames were rendered on another machine, add the soundtrack to the rendered video instead of `assemble`:
 
