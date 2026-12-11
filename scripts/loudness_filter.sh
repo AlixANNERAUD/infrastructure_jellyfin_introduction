@@ -7,11 +7,12 @@
 # the true peak above -1.5 dBFS, the script lowers the gain to keep the peak at -1.5 dBFS and writes
 # a warning to standard error.
 set -e
+root="$(cd "$(dirname "$0")/.." && pwd)"
 log=$("$1" -hide_banner -nostats -i "$2" -vn -af ebur128=peak=true -f null - 2>&1) || {
   printf '%s\n' "$log" >&2
   exit 1
 }
-printf '%s\n' "$log" | python3 -c '
+printf '%s\n' "$log" | uv run --project "$root" python -c '
 import re, sys
 text = sys.stdin.read()
 summary = text[text.rindex("Summary:"):]
