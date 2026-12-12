@@ -1,54 +1,30 @@
-# Jellyfin introduction
+# A cinematic Jellyfin intro · La Voûte de l’aube
 
-Introduction video for the anneraud.fr Jellyfin server. The Bloom plugin plays this video before each film that the server shares with other servers.
+**A key falls. A stone arch catches the light. The film begins.**
 
-The chosen introduction is concept G, "La Clé de voûte" (`scripts/concept_g_keystone.py`): 8.5 s, 1920x1080, 30 fps, with sound. Each release contains the final MP4 file. The other concepts stay in the repository for reference.
+An 8.5-second **Jellyfin pre-roll video** made for the Anneraud home cinema. The camera travels through a vaulted hall and out over dark water, where the keystone completes the arch on a single musical hit. The Blender scene, Embree renderer and original sound design are included.
 
-## Contents
+[**Download the intro and editable source bundle**](https://github.com/AlixANNERAUD/infrastructure_jellyfin_introduction/releases) · [**Guide de rendu en français**](docs/aube.md)
 
-| Path | Contents |
+[![La Voûte de l’aube: a stone arch above blue water, lit by a warm seam as the keystone lands](docs/aube-preview.jpg)](https://github.com/AlixANNERAUD/infrastructure_jellyfin_introduction/releases)
+
+## Use it in Jellyfin
+
+1. Download `Anneraud-La-voute-de-l-aube.mp4` from **Releases**. The smaller `-compact.mp4` is an alternative.
+2. In Bloom, open **Dashboard → Bloom → Libraries**, select the library and upload the MP4 as its intro.
+3. Play a film to check framing and audio against your normal playback volume.
+
+The file is **1080p at 30 fps**, with H.264 video and stereo AAC. The main version is **31 MB** and the compact version **12 MB**. The master’s integrated audio measures **−24 LUFS**.
+
+## Make it your own
+
+| Want to change… | Start here |
 | --- | --- |
-| `brief/` | Creative brief and stills of the first three concepts |
-| `scripts/lib.py` | Shared Blender helpers: colours, easing, materials, monogram import, text |
-| `scripts/concept_*.py` | One Blender scene for each concept |
-| `scripts/mix.py` | Soundtrack mixer: sound effects plus locally synthesised layers |
-| `scripts/assemble.sh` | Encodes frames and soundtrack to an MP4 file |
-| `scripts/loudness_filter.sh` | Measures a soundtrack and gives the gain that brings it to -24 LUFS |
-| `fonts/` | Newsreader and JetBrains Mono (SIL Open Font License). The `-Static` files are fixed instances of the variable fonts |
-| `sound_effects/` | Generated music and sound effect layers used by `mix.py`. The `g_` files belong to concept G |
-| `scripts/add_soundtrack.sh` | Replaces the audio of a rendered video with the soundtrack of `mix.py` |
+| The geometry, camera or keystone | Open the Blender scene in the editable release bundle, or regenerate it with [the scene script](scripts/concept_h_aube.py). |
+| The stone, water, lighting or title effects | Edit [the C++ renderer](scripts/aube.cpp) and [optics](scripts/optics.hpp). |
+| The timing, levels or stereo field | Edit [the soundtrack generator](scripts/partition.py), or mix the six WAV stems from the bundle. |
+| The full render and export settings | Follow [the build guide](docs/aube.md) for Blender, Embree 4 and FFmpeg. |
 
-## Requirements
+The full source bundle includes the editable `.blend`, render scripts, exported geometry, six WAV stems and the calibrated mix. No online service is needed to render it once the dependencies are installed. **Blender's F12 does not produce the final look**: the scene feeds the custom renderer.
 
-- Blender 4.3 or later, from the system package manager.
-- [uv](https://docs.astral.sh/uv/) for the Python dependencies (NumPy and a static ffmpeg binary).
-- [mise](https://mise.jdx.dev/) for the task shortcuts. It is optional: each task is one command in `mise.toml`.
-
-## Build
-
-Run `mise run setup` once. The example builds concept C. Replace the letter and the script for the other concepts.
-
-```sh
-mise run render scripts/concept_c_monogram.py   # frames to build/renders/C/
-mise run mix C                                  # soundtrack to build/renders/C.wav
-mise run assemble C 4 introduction_c.mp4        # 4 second MP4 in build/
-```
-
-`scripts/render.sh` holds a lock file, so only one Blender render runs at a time. A second render waits for the first.
-
-Set `STILLS` to a comma-separated list of frame numbers (for example `STILLS=30,90`) to render only these frames as still images.
-
-Set `FFMPEG` to use another ffmpeg binary.
-
-`assemble` and `add_soundtrack.sh` set the audio to -24 LUFS integrated with one fixed gain. Films play at about -24 to -27 LUFS, so the introduction is not louder than the film after it. The true peak stays at -1.5 dBFS or lower. If the gain to -24 LUFS would put the true peak above this limit, the script lowers the gain, the output is quieter than -24 LUFS, and the script writes a warning.
-
-When the frames were rendered on another machine, add the soundtrack to the rendered video instead of `assemble`:
-
-```sh
-mise run mix G
-scripts/add_soundtrack.sh G_preview.mp4 G introduction_g.mp4
-```
-
-## Bloom limits
-
-Bloom accepts MP4, M4V, MOV, WebM and MKV files up to 100 MB. Upload the video in Dashboard, Bloom, Libraries.
+Earlier concepts, including *La Clé de voûte* (G), remain in [`scripts/`](scripts/) and the [release history](https://github.com/AlixANNERAUD/infrastructure_jellyfin_introduction/releases). The [font notices](fonts/OFL.txt) cover Newsreader and JetBrains Mono.
